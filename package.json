@@ -1,7 +1,11 @@
 {
   "name": "dsh-useragents",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "User-defined subagents for DeepSeek Harness, stored as Markdown in .dsh/agents and edited in Settings.",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/OZONGO/dsh-useragents.git"
+  },
   "type": "module",
   "main": "./src/host/index.js",
   "exports": {
