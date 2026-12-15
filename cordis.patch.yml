@@ -1,0 +1,3 @@
+- insert:
+    - id: useragents
+      name: dsh-useragents

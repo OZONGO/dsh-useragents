@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Useragents",
+    "description": "Create and edit user-defined subagents stored as Markdown in .dsh/agents, and delegate to them from chat."
+  }
+}

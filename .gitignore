@@ -1,0 +1,6 @@
+node_modules/
+ZCode-main/
+.test-tmp/
+.npmrc
+*.log
+.DS_Store

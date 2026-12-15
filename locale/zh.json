@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "子智能体",
+    "description": "在设置页以结构化表单编辑 .dsh/agents 中的 Markdown 子智能体，并在对话中通过工具委派给它们。"
+  }
+}
