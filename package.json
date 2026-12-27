@@ -1,6 +1,6 @@
 {
   "name": "dsh-useragents",
-  "version": "0.1.1",
+  "version": "0.2.0",
   "description": "User-defined subagents for DeepSeek Harness, stored as Markdown in .dsh/agents and edited in Settings.",
   "repository": {
     "type": "git",
@@ -42,16 +42,15 @@
     "test": "node --test test/*.test.js"
   },
   "engines": {
-    "dsh": "^0.3.0-rc.2",
-    "node": ">=24.22.3"
+    "dsh": "^0.4.0-rc.1"
   },
   "dependencies": {
     "yaml": "^2.6.0"
   },
   "peerDependencies": {
-    "@deepseek-ai/cordis": "~4.2.0",
-    "@deepseek-ai/dsh-home-paths": "^0.3.0-rc.2",
-    "@deepseek-ai/dsh-system-prompt": "^0.3.0-rc.2",
-    "@deepseek-ai/dsh-tools": "^0.3.0-rc.2"
+    "@deepseek-ai/cordis": "~4.3.0",
+    "@deepseek-ai/dsh-home-paths": "^0.4.0-rc.1",
+    "@deepseek-ai/dsh-system-prompt": "^0.4.0-rc.1",
+    "@deepseek-ai/dsh-tools": "^0.4.0-rc.1"
   }
 }

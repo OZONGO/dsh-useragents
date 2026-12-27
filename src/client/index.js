@@ -21,7 +21,7 @@ window.__ModuleLoader__.load({
     const NS = 'useragents'
     const REMOTE_PACKAGE = 'dsh-useragents'
     const REMOTE_NAMESPACE = 'useragents'
-    const REMOTE_SERVICE = `remote.${REMOTE_NAMESPACE}`
+    const REMOTE_SERVICE = `remote:${REMOTE_NAMESPACE}`
 
     /* ------------------------------------------------------------------ */
     /* i18n                                                                */
@@ -356,17 +356,19 @@ window.__ModuleLoader__.load({
     /* ------------------------------------------------------------------ */
 
     const KNOWN_TOOLS = [
-      'read', 'write', 'edit', 'apply_patch', 'glob', 'grep',
-      'pwsh', 'bash', 'web_fetch', 'web_search', 'read_page', 'x_search',
-      'todo_write', 'ask_user_question', 'present', 'skill',
+      'read', 'write', 'edit', 'apply_patch', 'glob', 'grep', 'read_image',
+      'pwsh', 'bash', 'str_replace_editor', 'web_fetch', 'web_search',
+      'todo_write', 'ask_user_question', 'present', 'skill', 'lsp', 'exit_plan_mode',
       'subagent', 'subagent_fork', 'subagent_user', 'list_useragents',
-      'workflow', 'list_agents', 'wait_agent', 'send_message', 'interrupt_agent',
-      'list_subagent_models', 'schedule_create', 'schedule_list', 'schedule_view',
-      'schedule_edit', 'create_goal', 'get_goal', 'update_goal',
+      'list_agents', 'wait_agent', 'send_message', 'interrupt_agent',
+      'list_subagent_models', 'team_task_create', 'team_task_get', 'team_task_list', 'team_task_update',
+      'schedule_create', 'schedule_list', 'schedule_view', 'schedule_edit',
+      'create_goal', 'get_goal', 'update_goal',
       'job_list', 'job_output', 'job_kill',
+      'list_host', 'change_host', 'enter_worktree', 'exit_worktree', 'list_workspace',
     ]
 
-    const DANGER_TOOLS = new Set(['write', 'edit', 'apply_patch', 'pwsh', 'bash'])
+    const DANGER_TOOLS = new Set(['write', 'edit', 'apply_patch', 'str_replace_editor', 'pwsh', 'bash'])
     const AGENT_NAME_PATTERN = /^[a-z][a-z0-9-]{2,49}$/
     const RESERVED_TOOL = 'run_code'
     const EDITOR_ID_PREFIX = 'ua'
@@ -2747,7 +2749,7 @@ window.__ModuleLoader__.load({
 
       const unmountRemote = await ctx.remote.$mount(REMOTE_CONTRIBUTION)
       const ui = ctx.inject(
-        [REMOTE_SERVICE, 'remote.models', 'slots', 'locale'],
+        [REMOTE_SERVICE, 'remote:models', 'slots', 'locale'],
         (child) => registerPage(child, t),
       )
       try {

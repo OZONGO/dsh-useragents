@@ -56,6 +56,51 @@ export function computeMaxDepth(ctx, parent, def) {
 }
 
 /**
+ * Apply a tool allowlist without letting one stale or unavailable tool name
+ * fail the whole child startup.
+ *
+ * DSH 0.4 rejects `tools.restrict({ allow })` when a name is not inherited by
+ * the scope. Names this child cannot see are dropped with a warning first, and
+ * the remaining names still form the allowlist. When the tools service cannot
+ * answer visibility, or the restriction still rejects, the allowlist is skipped
+ * with a warning so the child can start.
+ *
+ * @param {object} tools - child tools service.
+ * @param {string[]} names - configured allowlist.
+ * @param {string} agentName - definition name, for diagnostics.
+ * @param {object | undefined} agent - live child agent (scope key).
+ * @param {(message: string) => void} warn - diagnostics sink.
+ * @returns {(() => void) | undefined} restriction disposer, when applied.
+ */
+function restrictAllowlist(tools, names, agentName, agent, warn) {
+  let allow = names
+  if (agent !== undefined && typeof tools.getRegistration === 'function') {
+    const known = []
+    const missing = []
+    for (const name of names) {
+      let visible = false
+      try {
+        visible = tools.getRegistration(name, agent) !== undefined
+      } catch {
+        visible = false
+      }
+      if (visible) known.push(name)
+      else missing.push(name)
+    }
+    if (missing.length > 0) {
+      warn(`dsh-useragents: ignoring unavailable tool${missing.length > 1 ? 's' : ''} for "${agentName}": ${missing.join(', ')}`)
+    }
+    allow = known
+  }
+  try {
+    return tools.restrict({ allow })
+  } catch (error) {
+    warn(`dsh-useragents: skipping tool allowlist for "${agentName}": ${error?.message ?? error}`)
+    return undefined
+  }
+}
+
+/**
  * Apply a definition to a child agent context.
  *
  * All registrations belong to `childCtx` and are removed when the child is
@@ -63,11 +108,12 @@ export function computeMaxDepth(ctx, parent, def) {
  *
  * @param {object} childCtx - child agent's scoped context.
  * @param {object} def - normalized agent definition.
- * @param {{ warn?: (message: string) => void }} [options] - diagnostics sink.
+ * @param {{ warn?: (message: string) => void, agent?: object }} [options] - diagnostics sink and live child agent.
  * @returns {() => void} disposer for every registration installed here.
  */
 export function applyDefinition(childCtx, def, options = {}) {
   const warn = typeof options.warn === 'function' ? options.warn : () => {}
+  const agent = options.agent
   const disposers = []
 
   const disposeAll = () => {
@@ -87,6 +133,9 @@ export function applyDefinition(childCtx, def, options = {}) {
         name: PERSONA_PREFIX_SECTION,
         order: systemPrompt.getSectionOrder('DEPLOYMENT_PERSONA_PREFIX'),
         text: def.systemPrompt,
+        // User-authored Markdown is literal text; strict `{{variable}}`
+        // interpolation would fail prompt assembly on a literal `{{`.
+        interpolate: false,
       }))
     } else {
       warn(`dsh-useragents: child context has no systemPrompt service; skipping persona for "${def.name}"`)
@@ -95,7 +144,8 @@ export function applyDefinition(childCtx, def, options = {}) {
     const tools = typeof childCtx.get === 'function' ? childCtx.get('tools') : childCtx.tools
     if (tools && typeof tools.restrict === 'function') {
       if (def.tools !== '*') {
-        disposers.push(tools.restrict({ allow: def.tools }))
+        const disposeAllow = restrictAllowlist(tools, def.tools, def.name, agent, warn)
+        if (disposeAllow !== undefined) disposers.push(disposeAllow)
       }
       const deny = new Set(Array.isArray(def.disallowedTools) ? def.disallowedTools : [])
       if (def.delegate === false) {

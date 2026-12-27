@@ -23,7 +23,7 @@ import {
   splitFrontmatter,
 } from './agents/markdown.js'
 import { readAgents, sortAgents } from './agents/registry.js'
-import { samePath, workspaceAgentsDir } from './agents/workspace.js'
+import { samePath, workspaceAgentsDir, workspaceDirectory } from './agents/workspace.js'
 import { atomicWriteFile } from './agents/fsutil.js'
 
 /** Namespace shared by the host service and the client proxy. */
@@ -145,8 +145,9 @@ export class UseragentsService {
 
   /**
    * Validate and canonicalize a workspace path.
-   * With a workspace registry available, the path must match a registered
-   * workspace; otherwise it must be an existing absolute directory.
+   * With a workspace registry available, the path must match the main
+   * directory of a registered workspace; otherwise it must be an existing
+   * absolute directory.
    * @param {unknown} workspacePath - candidate workspace root.
    * @returns {string} canonical workspace root.
    */
@@ -156,13 +157,13 @@ export class UseragentsService {
     }
     const registry = this.scope.get?.('workspaceRegistry')
     if (registry && typeof registry.list === 'function') {
-      const match = registry.list().find(workspace => (
-        workspace && typeof workspace.path === 'string' && samePath(workspace.path, workspacePath)
-      ))
-      if (match === undefined) {
-        throw new Error(`workspacePath "${workspacePath}" is not a registered workspace`)
+      for (const workspace of registry.list()) {
+        const directory = workspaceDirectory(registry, workspace)
+        if (directory !== undefined && samePath(directory, workspacePath)) {
+          return path.resolve(directory)
+        }
       }
-      return path.resolve(match.path)
+      throw new Error(`workspacePath "${workspacePath}" is not a registered workspace`)
     }
     if (!path.isAbsolute(workspacePath)) {
       throw new Error('workspacePath must be an absolute path')

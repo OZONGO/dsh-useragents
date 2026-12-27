@@ -279,6 +279,7 @@ export async function apply(ctx) {
     })
     if (def === undefined) return
     const dispose = applyDefinition(agent.ctx, def, {
+      agent,
       warn: message => warn(ctx, message),
     })
     childCleanups.set(agent.id, dispose)

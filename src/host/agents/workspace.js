@@ -50,12 +50,40 @@ export function isInside(child, parent) {
 }
 
 /**
+ * Resolve the main directory of one registered workspace.
+ *
+ * DSH 0.4 (workspace storage v3) removed `Workspace.path`: the directory now
+ * lives in the workspace's default environment and is read through
+ * `workspaceRegistry.environments.mainDirectory(defaultEnvironmentId)`. The
+ * legacy `path` field is accepted as a fallback so the plugin still works
+ * against 0.3 profiles and older test doubles.
+ *
+ * @param {object | undefined} registry - `workspaceRegistry` service.
+ * @param {object | undefined} workspace - Workspace entity from `registry.list()`.
+ * @returns {string | undefined} workspace main directory, or undefined when unknown.
+ */
+export function workspaceDirectory(registry, workspace) {
+  if (!workspace || typeof workspace !== 'object') return undefined
+  const environments = registry?.environments
+  if (typeof workspace.defaultEnvironmentId === 'string'
+    && environments && typeof environments.mainDirectory === 'function') {
+    try {
+      const directory = environments.mainDirectory(workspace.defaultEnvironmentId)
+      if (typeof directory === 'string' && directory.length > 0) return directory
+    } catch {
+      /* unknown environment: fall back to the legacy shape */
+    }
+  }
+  return typeof workspace.path === 'string' ? workspace.path : undefined
+}
+
+/**
  * Resolve the workspace that owns an agent's current directory.
  *
  * Priority:
  * 1. the child mapping's persisted `workspacePath`;
  * 2. `workingDirectory.get(agent.session)` or `agent.session.header.cwd`;
- * 3. the longest registered workspace path that is an ancestor of the cwd.
+ * 3. the longest registered workspace directory that is an ancestor of the cwd.
  *
  * @param {object} ctx - host plugin context.
  * @param {object} agent - live agent.
@@ -71,8 +99,13 @@ export function workspacePathForAgent(ctx, agent, children) {
   const registry = ctx.get?.('workspaceRegistry')
   if (!registry || typeof registry.list !== 'function') return undefined
   const cwdResolved = path.resolve(cwd)
-  const candidates = registry.list()
-    .filter(workspace => workspace && typeof workspace.path === 'string' && isInside(cwdResolved, path.resolve(workspace.path)))
-    .sort((left, right) => path.resolve(right.path).length - path.resolve(left.path).length)
-  return candidates[0]?.path
+  const candidates = []
+  for (const workspace of registry.list()) {
+    const directory = workspaceDirectory(registry, workspace)
+    if (directory === undefined) continue
+    const resolved = path.resolve(directory)
+    if (isInside(cwdResolved, resolved)) candidates.push(resolved)
+  }
+  candidates.sort((left, right) => right.length - left.length)
+  return candidates[0]
 }

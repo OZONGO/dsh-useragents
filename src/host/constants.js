@@ -14,7 +14,6 @@ export const DELEGATION_TOOLS = Object.freeze([
   'subagent_fork',
   'subagent_user',
   'list_useragents',
-  'workflow',
 ])
 
 /** Reserved PTC program entry; never allowed in `tools` or `disallowedTools`. */

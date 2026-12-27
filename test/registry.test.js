@@ -8,7 +8,7 @@ import {
   resolveEffectiveAgents,
   sortAgents,
 } from '../src/host/agents/registry.js'
-import { isInside, samePath, workspaceAgentsDir } from '../src/host/agents/workspace.js'
+import { isInside, samePath, workspaceAgentsDir, workspaceDirectory, workspacePathForAgent } from '../src/host/agents/workspace.js'
 
 function makeTempDir() {
   const base = path.join(process.cwd(), '.test-tmp')
@@ -193,6 +193,72 @@ test('workspace path helpers compare case-insensitively and detect descendants',
     assert.equal(isInside(path.join(root, 'Other'), workspaceRoot), false)
     assert.equal(samePath(workspaceRoot, workspaceRoot.toUpperCase()), true)
     assert.equal(workspaceAgentsDir(workspaceRoot), path.join(workspaceRoot, '.dsh', 'agents'))
+  } finally {
+    cleanup(root)
+  }
+})
+
+test('workspaceDirectory reads the default environment (DSH 0.4) with legacy path fallback', () => {
+  const registry = {
+    environments: {
+      mainDirectory(id) {
+        if (id === 'env-ok') return '/projects/demo'
+        throw new Error('EnvironmentUnknownError')
+      },
+    },
+  }
+  assert.equal(workspaceDirectory(registry, { defaultEnvironmentId: 'env-ok' }), '/projects/demo')
+  assert.equal(workspaceDirectory(registry, { defaultEnvironmentId: 'env-missing', path: '/legacy/demo' }), '/legacy/demo')
+  assert.equal(workspaceDirectory(registry, { defaultEnvironmentId: 'env-missing' }), undefined)
+  assert.equal(workspaceDirectory({}, { path: '/legacy/demo' }), '/legacy/demo')
+  assert.equal(workspaceDirectory(registry, undefined), undefined)
+})
+
+test('workspacePathForAgent resolves the deepest registered workspace through the environments store', () => {
+  const root = makeTempDir()
+  try {
+    const outer = path.join(root, 'Project')
+    const inner = path.join(outer, 'packages', 'app')
+    fs.mkdirSync(path.join(inner, 'src'), { recursive: true })
+    const registry = {
+      environments: {
+        mainDirectory(id) {
+          if (id === 'env-outer') return outer
+          if (id === 'env-inner') return inner
+          throw new Error('EnvironmentUnknownError')
+        },
+      },
+      list: () => [
+        { id: 'ws-broken', defaultEnvironmentId: 'env-missing' },
+        { id: 'ws-outer', defaultEnvironmentId: 'env-outer' },
+        { id: 'ws-inner', defaultEnvironmentId: 'env-inner' },
+      ],
+    }
+    const ctx = {
+      get(name) {
+        if (name === 'workspaceRegistry') return registry
+        if (name === 'workingDirectory') return { get: session => session.header.cwd }
+        return undefined
+      },
+    }
+    const children = { get: () => undefined }
+    const atInner = { id: 'a', session: { header: { cwd: path.join(inner, 'src') } } }
+    const atOuter = { id: 'b', session: { header: { cwd: path.join(outer, 'docs') } } }
+
+    assert.equal(workspacePathForAgent(ctx, atInner, children), path.resolve(inner))
+    assert.equal(workspacePathForAgent(ctx, atOuter, children), path.resolve(outer))
+
+    // A persisted child mapping wins over the live working directory.
+    const mapped = { get: id => (id === 'a' ? { agent: 'reviewer', workspacePath: path.resolve(outer) } : undefined) }
+    assert.equal(workspacePathForAgent(ctx, atInner, mapped), path.resolve(outer))
+
+    // Legacy path-only Workspace entities still resolve.
+    const legacyCtx = {
+      get(name) {
+        return name === 'workspaceRegistry' ? { list: () => [{ path: inner }] } : undefined
+      },
+    }
+    assert.equal(workspacePathForAgent(legacyCtx, atInner, children), path.resolve(inner))
   } finally {
     cleanup(root)
   }

@@ -10,12 +10,37 @@ function makeRoot() {
   return fs.mkdtempSync(path.join(base, 'remote-'))
 }
 
-function makeService(root, workspaces = []) {
+function makeWorkspaceRegistry(workspaces, { legacy = false } = {}) {
+  const environments = new Map(workspaces.map((workspacePath, index) => [`env-${index}`, workspacePath]))
+  return {
+    environments: {
+      mainDirectory(id) {
+        if (!environments.has(id)) {
+          const error = new Error(`unknown environment ${id}`)
+          error.name = 'EnvironmentUnknownError'
+          throw error
+        }
+        return environments.get(id)
+      },
+    },
+    list() {
+      return workspaces.map((workspacePath, index) => (
+        legacy
+          ? { path: workspacePath, title: path.basename(workspacePath) }
+          : {
+              id: `ws-${index}`,
+              defaultEnvironmentId: `env-${index}`,
+              title: path.basename(workspacePath),
+            }
+      ))
+    },
+  }
+}
+
+function makeService(root, workspaces = [], registryOptions = {}) {
   const scope = {
     get(name) {
-      if (name === 'workspaceRegistry') {
-        return { list: () => workspaces.map(workspacePath => ({ path: workspacePath, title: path.basename(workspacePath) })) }
-      }
+      if (name === 'workspaceRegistry') return makeWorkspaceRegistry(workspaces, registryOptions)
       return undefined
     },
   }
@@ -165,6 +190,46 @@ test('remote service: workspace scope validates registration and reports overrid
       () => fallback.list({ scope: 'workspace', workspacePath: 'relative/path' }),
       /absolute path/,
     )
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true })
+  }
+})
+
+test('remote service: workspace registry follows DSH 0.4 environments and tolerates legacy shapes', async () => {
+  const root = makeRoot()
+  try {
+    const projectA = path.join(root, 'project-a')
+    const projectB = path.join(root, 'project-b')
+    fs.mkdirSync(projectA, { recursive: true })
+    fs.mkdirSync(projectB, { recursive: true })
+
+    // DSH 0.4 Workspace entities carry defaultEnvironmentId instead of path.
+    const { service } = makeService(root, [projectA, projectB])
+    const listedA = await service.list({ scope: 'workspace', workspacePath: projectA })
+    assert.deepEqual(listedA.agents, [])
+    const saved = await service.save({ scope: 'workspace', workspacePath: projectB, agent: input() })
+    assert.equal(saved.agent.path, path.join(projectB, '.dsh', 'agents', 'ua-smoke.md'))
+
+    // A workspace whose default environment cannot be read is not matched.
+    const brokenScope = {
+      get(name) {
+        if (name !== 'workspaceRegistry') return undefined
+        return {
+          list: () => [{ id: 'ws-broken', defaultEnvironmentId: 'env-missing', title: 'broken' }],
+          environments: { mainDirectory() { throw new Error('EnvironmentUnknownError') } },
+        }
+      },
+    }
+    const broken = new UseragentsService(brokenScope, { userAgentsDir: path.join(root, 'user', 'agents') })
+    await assert.rejects(
+      () => broken.list({ scope: 'workspace', workspacePath: projectA }),
+      /not a registered workspace/,
+    )
+
+    // Legacy Workspace entities with `path` still resolve.
+    const legacy = makeService(root, [projectA], { legacy: true })
+    const legacyList = await legacy.service.list({ scope: 'workspace', workspacePath: projectA })
+    assert.deepEqual(legacyList.agents, [])
   } finally {
     fs.rmSync(root, { recursive: true, force: true })
   }

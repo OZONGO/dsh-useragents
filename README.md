@@ -1,31 +1,75 @@
 # dsh-useragents
 
-> 语言：[English](README.en.md) | 中文
+> [English](README.en.md) | 中文
+
+**DeepSeek Harness 的用户自定义子智能体：用 Markdown 定义，在设置页编辑，在对话里委派。**
+
+[![npm version](https://img.shields.io/npm/v/dsh-useragents.svg)](https://www.npmjs.com/package/dsh-useragents)
+[![DSH](https://img.shields.io/badge/DSH-%5E0.4.0--rc.1-4d6bfe.svg)](https://github.com/deepseek-ai/deepseek-harness)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
 DeepSeek Harness（DSH）的用户自定义子智能体。定义以带 YAML frontmatter 的 Markdown 文件形式保存在 `.dsh/agents`；设置页面通过结构化表单编辑它们，并在保存时写回 Markdown。两个模型工具分别提供发现（`list_useragents`）与委派（`subagent_user`）能力。
 
-面向 DSH `0.3.0-rc.2` 桌面版构建（配置文件 `desktop`）。
-
 ## 安装
-
-将插件目录作为 bundle 安装到当前配置文件：
-
-- 在应用中：**插件 → 添加插件**，选择这个本地目录。
-- 或使用插件管理器工具：调用 `install_bundle`，将 `target` 设为该目录。
 
 bundle 补丁会插入一条 Host 记录（`id: useragents`，`name: dsh-useragents`）。Host 端负责注册工具、子代理运行时钩子以及 `useragents` Remote；Client 端负责注册 **Useragents / 子智能体** 设置分区及其导航图标。
 
-### 依赖要求
+### 环境要求
+
+| 项目 | 要求 |
+|---|---|
+| DeepSeek Harness | `^0.4.0-rc.1`（`engines.dsh`）— 0.4 系列；不支持 DSH 0.3.x 及更早版本。 |
+| 环境 | 桌面版或 Web 版 profile（需要宿主平面与 `settings.section` 插槽）。 |
+
+### dsh-market 插件市场（推荐）
+
+若安装了 dsh-market 插件，在 **插件市场** 页面搜索 **dsh-useragents** 安装。
+
+### DSH Desktop
+
+1. 打开 **插件** 页面。
+2. 选择 **添加插件**，安装 `dsh-useragents`；安装本地源码时选择本插件目录。
+3. 启用该 Bundle。如果 DSH 提示，请重新打开窗口或重启 DSH。
+
+### 命令行（Web / 自定义 profile）
+
+安装：
+
+```bash
+dsh plugin --profile <profile> add dsh-useragents
+```
+
+更新：
+
+```bash
+dsh plugin --profile <profile> update dsh-useragents
+```
+
+从本地源码安装时，把包名换成插件目录的绝对路径（会以 `link:` 依赖链接）：
+
+```bash
+dsh plugin --profile <profile> add "D:\path\to\dsh-useragents"
+```
+
+把 `<profile>` 换成目标 profile 名（通常是 `web`）。
+
+**DSH Desktop 的 `desktop` profile 由 Electron 应用自己管理**：请在桌面端的插件页（或 dsh-market）里安装；`dsh` 命令会拒绝管理 `desktop` profile。
+
+### 确认已加载
+
+- **插件** 页面出现 `dsh-useragents` Bundle 及其插件条目；
+- **设置 → Useragents / 子智能体** 出现该设置分区；
+- 新建会话后，模型可调用 `list_useragents` 与 `subagent_user`。
+
+### 依赖明细
 
 | 类别 | 依赖 | 版本 | 说明 |
 |---|---|---|---|
 | 运行时 npm 依赖 | `yaml` | `^2.6.0` | 解析与序列化带注释的 YAML frontmatter；安装 bundle 时带入，是唯一的运行时依赖。 |
-| 运行环境 | DSH | `^0.3.0-rc.2` | 目标宿主版本，桌面配置文件 `desktop`。 |
-| 运行环境 | Node.js | `>=24.22.3` | 开发与测试脚本所需；DSH 桌面版自带兼容运行时。 |
-| 宿主提供（peer） | `@deepseek-ai/cordis` | `~4.2.0` | Cordis 插件框架。 |
-| 宿主提供（peer） | `@deepseek-ai/dsh-home-paths` | `^0.3.0-rc.2` | 解析 `$DSH_HOME` 路径。 |
-| 宿主提供（peer） | `@deepseek-ai/dsh-system-prompt` | `^0.3.0-rc.2` | 注册角色前缀 `deployment:persona-prefix`。 |
-| 宿主提供（peer） | `@deepseek-ai/dsh-tools` | `^0.3.0-rc.2` | 工具限制 `tools.restrict`。 |
+| 宿主提供（peer） | `@deepseek-ai/cordis` | `~4.3.0` | Cordis 插件框架。 |
+| 宿主提供（peer） | `@deepseek-ai/dsh-home-paths` | `^0.4.0-rc.1` | 解析 `$DSH_HOME` 路径。 |
+| 宿主提供（peer） | `@deepseek-ai/dsh-system-prompt` | `^0.4.0-rc.1` | 注册角色前缀 `deployment:persona-prefix`。 |
+| 宿主提供（peer） | `@deepseek-ai/dsh-tools` | `^0.4.0-rc.1` | 工具限制 `tools.restrict`。 |
 | 宿主注入（client） | `@deepseek-ai/dsh-client-locale`、`@deepseek-ai/dsh-client-ui-settings`、`@deepseek-ai/dsh-api-remotes` | 由宿主决定 | 见 `package.json` 的 `dsh.client.inject`，无需单独安装。 |
 
 peer 依赖与 client 注入项均由 DSH 宿主提供；没有额外的 `devDependencies`，`pnpm install` 只拉取 `yaml`，测试使用 Node 内置的 `node --test`。
@@ -83,7 +127,7 @@ order: 100
 | `maxTokens` | 正整数，可选 | 每次模型回复的输出 token 上限；省略时继承父代理。 |
 | `tools` | `'*' \| string[]`，默认 `'*'` | 工具白名单。`*` 继承全部工具；`[]` 不授予任何工具；数组表示仅允许列出的工具。`run_code` 为保留项，会被拒绝。 |
 | `disallowedTools` | `string[]`，默认 `[]` | 工具黑名单，在继承/白名单之后生效。`run_code` 会被拒绝；未知工具名可接受。 |
-| `delegate` | 布尔值，默认 `true` | 为 `false` 时，从子代理中移除 `subagent`、`subagent_fork`、`subagent_user`、`list_useragents` 和 `workflow`，并将 `maxDepth` 限制为子代理自身的深度。 |
+| `delegate` | 布尔值，默认 `true` | 为 `false` 时，从子代理中移除 `subagent`、`subagent_fork`、`subagent_user`、`list_useragents`，并将 `maxDepth` 限制为子代理自身的深度。 |
 | `agentsMd` | 布尔值，默认 `true` | 是否注入 AGENTS.md / CLAUDE.md 上下文。`context: fork` 要求 `agentsMd: true`；`fresh` + `false` 会从子代理的预步骤消息中过滤掉 `agent-instructions` 消息。 |
 | `enabled` | 布尔值，默认 `true` | 停用的子智能体仍在设置中可见，但模型无法调用。 |
 | `order` | 整数，默认 `100` | 排序权重；数值越小越靠前（相同则按 `name` 排序）。 |
@@ -157,7 +201,7 @@ Client 端是单个自包含的 `window.__ModuleLoader__.load({ id: 'dsh-userage
 | `setEnabled` | `{ scope, workspacePath?, name, enabled }` | `{ agent }` |
 | `preview` | `{ agent, originalName?, scope?, workspacePath? }` | `{ raw }` |
 
-- 当 `workspaceRegistry` 可用时，工作区请求必须指定一个已注册的工作区（Windows 上路径比较不区分大小写）；否则路径必须是已存在的绝对目录。
+- 当 `workspaceRegistry` 可用时，工作区请求必须指定一个已注册的工作区（Windows 上路径比较不区分大小写）：工作区目录通过 DSH 0.4 的 `workspaceRegistry.environments.mainDirectory(workspace.defaultEnvironmentId)` 解析，旧版 `Workspace.path` 仅作回退；否则路径必须是已存在的绝对目录。
 - `save` 会保留未知的 frontmatter 键，写入前用同一解析器校验生成的 Markdown，采用原子写入（临时文件 + 重命名，并在 Windows 上安全替换/回滚），当 `name` 变化时重命名文件（拒绝覆盖已存在的目标）。
 - `setEnabled` 只修改现有 YAML 文档中的 `enabled` 字段，而非重写整个表单。
 - `preview` 使用与 `save` 相同的序列化器，且从不写入磁盘。
